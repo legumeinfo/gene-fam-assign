@@ -6,4 +6,5 @@ dependencies:
   - bash
   - curl
   - hmmer
-  - mmseqs
+  - mmseqs2
+  - htslib
