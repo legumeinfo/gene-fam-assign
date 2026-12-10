@@ -21,7 +21,7 @@ SYNOPSIS
   gfa.sh -l filepath_list
 
   Required:
-           -l  - path to list of file paths to compressed (.gz) fasta files
+           -l  - path to list of file paths to compressed (.gz) fasta files, or a path to the HMM target
            -c  - path to the config file
 
   Options: -h  - help
@@ -166,10 +166,10 @@ run_search_families() {
   cd "${WD}" || exit
   echo "Search provided annotation sets (protein) against family consensus sequences or HMMs"
 
-  #if [ -d 33_fam_match ]; then rm -rf 33_fam_match; fi
+  #if [ -d 03_fam_match ]; then rm -rf 03_fam_match; fi
 
   if [ "$search_method" == "align_sample" ]; then
-    mkdir -p 33_mmseqs_tmp 33_fam_match 02_gfa
+    mkdir -p 03_mmseqs_tmp 03_fam_match 04_gfa
 
     if [ ! -f "${prot_fam_path}" ]; then
       echo "To place the supplementary sequences into gene families, the file ${prot_fam_path} must exist."
@@ -192,18 +192,18 @@ run_search_families() {
 
       mmseqs easy-search "00_fasta/$filename" \
                          "$prot_fam_path" \
-                         33_fam_match/"$base.x.$target_base.m8" \
-                         33_mmseqs_tmp \
+                         03_fam_match/"$base.x.$target_base.m8" \
+                         03_mmseqs_tmp \
                          --search-type ${SEQTYPE} --cov-mode 2 -c "${clust_cov}" -v 1 \
                          --format-output "query,target,fident,alnlen,mismatch,gapopen,qstart,qend,tstart,tend,evalue,bits,qcov,tcov"
                          #--search-type ${SEQTYPE} --cov-mode 0 -c "${clust_cov}" -v 1
     done
 
     # In the regex below, the targets look like GeneFamID__GeneID  ... and the __GeneID is discarded (leaving 12 columns)
-    for filepath in 33_fam_match/*.m8; do
+    for filepath in 03_fam_match/*.m8; do
       base=$(basename "$filepath")
       < "$filepath" perl -pe 's/^(\S+)\t([^_]+)__\S+/$1\t$2/' | # sort -k1,1 -k2,2 | calc_avg_bitscore_per_fam_hit.awk |
-        sort -k1,1 -k12nr,12nr | top_line.awk > 33_fam_match/"$base".top &
+        sort -k1,1 -k12nr,12nr | top_line.awk > 03_fam_match/"$base".top &
       if [[ $(jobs -r -p | wc -l) -ge $((NPROC/2)) ]]; then wait -n; fi
 
       # Once done with finding the top match per query, remove the large m8 files.
@@ -214,43 +214,44 @@ run_search_families() {
     wait
 
     echo "== Derive gene family assignment (gfa) files"
-    for file in 33_fam_match/*.m8.top; do
+    for file in 03_fam_match/*.m8.top; do
       base=$(basename "$file" .m8.top)
       echo "$base";
+      gfr_base=$(echo "$base" | perl -pe 's/\.prot\w+\.x\././')
       cat "$file" |
-        awk -v OFS="\t" -v EVAL=${evalue} 'BEGIN{print "#gene", "family", "protein", "e-value", "score", "qcov", "tcov"}
+        awk -v OFS="\t" -v EVAL="$evalue" 'BEGIN{print "#gene", "family", "protein", "e-value", "score", "qcov", "tcov"}
                            $11<=EVAL {print $1, $2, $1, $11, $12, $13, $14}' |
-          strip_spliceform.pl > "02_gfa/$base.gfa.tsv"
+          strip_spliceform.pl | bgzip > "04_gfa/$gfr_base.gfa.tsv.gz"
     done
 
     echo "== Place sequences into families based on top protein match, using the consen_iden threshold of $consen_iden."
-    cat 02_gfa/*.gfa.tsv | grep -v "^#gene" |
+    zcat 04_gfa/*.gfa.tsv.gz | grep -v "^#gene" |
       awk -v IDEN="${consen_iden}" '$3>=IDEN {print $2 "\t" $1}' |
       sort -k1,1 -k2,2 | uniq | hash_to_rows_by_1st_col.awk > 34_sup_vs_fam_consen.clust.tsv
 
   elif [ "$search_method" == "hmmsearch" ]; then
-    mkdir -p 01_hmmsearch 02_gfa
+    mkdir -p 01_hmmsearch 04_gfa
 
     for filename in "${query_list[@]}"; do
       ext="${filename##*.}"
       base=$(basename "$filename" ."$ext")
       # Set --cpu 2 for hmmsearch because it is IO bound. Rather, get parallelization by running the searches in parallel.
       echo "== Search $base.$ext against a HMMer database (compressed and indexed HMMs)"
-      echo "    hmmsearch -E $evalue --cpu 2 --tblout 33_fam_match/$base.hmmsearch.tbl -o /dev/null ${hmmdb_path} 00_fasta/${filename}"
-      hmmsearch -E "$evalue" --cpu 2 --tblout 33_fam_match/"$base".hmmsearch.tbl -o /dev/null "${hmmdb_path}" 00_fasta/"${filename}" &
+      echo "    hmmsearch -E $evalue --cpu 2 --tblout 03_fam_match/$base.hmmsearch.tbl -o /dev/null ${hmmdb_path} 00_fasta/${filename}"
+      hmmsearch -E "$evalue" --cpu 2 --tblout 03_fam_match/"$base".hmmsearch.tbl -o /dev/null "${hmmdb_path}" 00_fasta/"${filename}" &
       # allow to execute up to $NPROC/2 in parallel
       if [[ $(jobs -r -p | wc -l) -ge $((NPROC/2)) ]]; then wait -n; fi
     done
     wait
     echo "== Parse tabular hmmsearch data, picking the top match per query"
-    for filepath in 33_fam_match/*.hmmsearch.tbl; do
+    for filepath in 03_fam_match/*.hmmsearch.tbl; do
       file=$(basename "$filepath" .hmmsearch.tbl)
       base=$(echo "$file" | perl -pe 's/(.+)\.\w+/$1/') # strips suffix like .protein_primary or .protein
       hmmdb_name=$(basename "$hmmdb_path")
       awk -v OFS="\t" 'BEGIN{print "#gene", "family", "protein", "e-value", "score"}
                        $1!~/^#/ {print $1, $3, $1, $5, $6}' "$filepath" |
         sort -k1,1 -k5nr,5nr | top_line.awk |
-          strip_spliceform.pl > 02_gfa/"${base}"."${hmmdb_name}".gfa.tsv &
+          strip_spliceform.pl | bgzip > 04_gfa/"${base}"."${hmmdb_name}".gfa.tsv.gz &
        # allow to execute up to $NPROC in parallel
        if [[ $(jobs -r -p | wc -l) -ge ${NPROC} ]]; then wait -n; fi
 
@@ -262,7 +263,7 @@ run_search_families() {
     wait
 
     echo "== Place sequences into families based on top protein match to HMM, using the E-value threshold of $evalue."
-    cat 02_gfa/*.gfa.tsv | grep -v "^#gene" |
+    gzcat 04_gfa/*.gfa.tsv | grep -v "^#gene" |
       awk -v EVAL="${evalue}" '$4<=EVAL {print $2 "\t" $1}' |
       sort -k1,1 -k2,2 | uniq | hash_to_rows_by_1st_col.awk > 34_sup_vs_fam_consen.clust.tsv
 
