@@ -2,6 +2,7 @@
 
 use strict;
 use warnings;
+no warnings qw(experimental::vlb);
 
 # In multicolumn input in which the first column is a transcript ID (mRNA or protein) with splice variant,
 # return the data with the splice variant string stripped from the first column.
