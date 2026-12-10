@@ -196,7 +196,6 @@ run_search_families() {
                          03_mmseqs_tmp \
                          --search-type ${SEQTYPE} --cov-mode 2 -c "${clust_cov}" -v 1 \
                          --format-output "query,target,fident,alnlen,mismatch,gapopen,qstart,qend,tstart,tend,evalue,bits,qcov,tcov"
-                         #--search-type ${SEQTYPE} --cov-mode 0 -c "${clust_cov}" -v 1
     done
 
     # In the regex below, the targets look like GeneFamID__GeneID  ... and the __GeneID is discarded (leaving 12 columns)
