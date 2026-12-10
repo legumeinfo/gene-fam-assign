@@ -9,31 +9,34 @@ gene families, with identifiers comprised of the gene family ID followed by the 
     >Legume.fam3.00001__glyma.Wm82.gnm4.ann1.Glyma.06G281100.1
     >Legume.fam3.00001__tripr.MilvusB.gnm2.ann1.mRNA40501
 
-The utility "bin/make_reduced_fam_sample.sh" creates a target file of protein sequences, given a directory
+The utility `bin/make_reduced_fam_sample.sh` creates a target file of protein sequences, given a directory
 of protein seuqences from all gene families. The code was designed for the LIS, SoyBase, and PeanutBase 
 projects, but should be applicable for any set of proteomes against either a suitably formatted protein 
 sequence target or an HMM collection.
 
 ## Installation
 
-The only required dependencies are is the [hmmer package](http://hmmer.org) and [mmseqs2](https://github.com/soedinglab/mmseqs2). 
-Install these and put the executables on your path however you prefer. One way:
+The only required dependencies are the [hmmer package](http://hmmer.org), [mmseqs2](https://github.com/soedinglab/mmseqs2),
+and bgzip. Install these and put the executables on your path however you prefer. 
 
-To create a conda environment called `hmmer` from the environment.yml in this repository:
+In the context of the legumeinfo/soybase/peanutbase project, the environment `ds-curate` suffices.
+
+Alternatively, create a dedicated conda environment called `gene-fam-assign` from the environment.yml in this repository:
 
     conda env create
 
-Then activate the conda environment (the command for environment activation may differ depending on the platform):
+Then activate the conda environment (the command for environment activation may differ depending on the platform).
 ```
-    conda activate hmmer
+    conda activate gene-fam-assign
       #or
-    source activate hmmer
+    source activate gene-fam-assign
 ```
 
 ## Preparing for a run by creating the HMM database (if not yet created)
 
-A "hmmpress"ed HMM target is required. In the context of the legumeinfo/soybase/peanutbase project, such
-a target is available at `/project/legume_project/common_data/genefamilies`, named as `legume.fam3.VLMQ`.
+If the `search_method` is "hmmsearch", then  "hmmpress"ed HMM target is required. 
+In the context of the legumeinfo/soybase/peanutbase project, such a target is available at 
+`/project/legume_project/common_data/genefamilies`, named as `legume.fam3.VLMQ`.
 This target has the HMMs for all gene families in the "legume family3" set.
 
 In other contexts (you have your own gene families and associated HMMs), you're on your own for generating
@@ -41,9 +44,20 @@ the "hmmpress"ed HMM target. Do this by concatenating the hmmer-format HMMs into
 hmmpress on that file. Put the file into the data directory of this repository (or if in another 
 location, indicate the path in the config directory).
 
+If the `search_method` is "align_sample", then mmseqs2 will be used for the searching. 
+In that case, provide a collection of family multi-fasta protein files representing 
+all gene families, with defline formats like the following ...
+    >Legume.fam3.00001__glyma.Wm82.gnm4.ann1.Glyma.06G281100.1
+
+To create a sammple from the gene families to use as the target, use the utility `make_reduced_fam_sample.sh`.
+
 ## Running the program
 
-Check the provided config file and make sure that the `hmmdb` and `data_dir` point to your HMM database.
+Check the provided config file and make sure that either the `hmmdb` or the sampled gene family files are available.
+
+The paths to the protein files for which you want to make gene family assignments should be provided in the `data` directory.
+
+Alternatively, create a directory `work_directory/00_fasta` and place your uncompressed protein files in it.
 
 Then call the driver script, `gfa.sh`, with at least the `-l data/lis.protein_files` and the `-c config/gfa.conf`
 parameters (the list of filepaths to the list of compressed fast files to use as queries, and the config file).
