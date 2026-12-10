@@ -18,7 +18,7 @@ date   # print timestamp
 
 # If using conda environment for dependencies:
 ml miniconda
-source activate pandagma 
+source activate gene-fam-assign 
 
 PATH=$PWD/bin:$PATH
 

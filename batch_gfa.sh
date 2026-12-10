@@ -1,6 +1,6 @@
 #!/bin/bash
 #SBATCH --account=legume_project
-#SBATCH --time=06:00:00   # walltime limit (HH:MM:SS)
+#SBATCH --time=24:00:00   # walltime limit (HH:MM:SS)
 #SBATCH --nodes=1   # number of nodes
 #SBATCH --ntasks-per-node=48
 #SBATCH --partition=ceres    # standard node(s)
@@ -18,7 +18,7 @@ date   # print timestamp
 
 # If using conda environment for dependencies:
 ml miniconda
-source activate pandagma 
+source activate gene-fam-assign 
 
 PATH=$PWD/bin:$PATH
 
