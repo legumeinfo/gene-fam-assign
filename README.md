@@ -17,7 +17,7 @@ sequence target or an HMM collection.
 ## Installation
 
 The only required dependencies are the [hmmer package](http://hmmer.org), [mmseqs2](https://github.com/soedinglab/mmseqs2),
-and bgzip. Install these and put the executables on your path however you prefer. 
+and bgzip (from htslib). Install these and put the executables on your path however you prefer. 
 
 In the context of the legumeinfo/soybase/peanutbase project, the environment `ds-curate` suffices.
 
